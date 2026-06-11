@@ -1,6 +1,6 @@
 import streamlit as st
 import pandas as pd
-from src.model_training import train_regression_models
+from src.model_training import train_regression_models, predict_from_input
 from src.data_processing import clean_data
 
 from src.charts import (
@@ -13,19 +13,21 @@ from src.charts import (
 # Page settings
 st.set_page_config(
     page_title="AutoPredict Studio",
-    page_icon="📊",
     layout="wide"
 )
 
 # App title
-st.title("📊 AutoPredict Studio")
+st.title("AutoPredict Studio")
 st.subheader("Automated Machine Learning & Predictive Analytics Platform")
 
 st.write(
-    "Upload your dataset, clean it automatically, train regression models, "
-    "visualize results, and compare regression model performance."
+    "Upload your dataset, clean it automatically, train machine learning models, "
+    "and generate intelligent predictions using the best-performing model."
 )
-
+st.info(
+    "Best suited for regression datasets with a numeric target column. "
+    "Examples include House Prices, Sales, Revenue, Insurance Costs, and Energy Consumption."
+)
 st.divider()
 
 # Dataset Upload Section
@@ -213,76 +215,140 @@ if "cleaned_df" in st.session_state:
     else: 
         st.warning("No numeric columns found for visualization.") 
 
-# Machine Learning Training
+# Machine Learning Training and Prediction
 
 if "cleaned_df" in st.session_state:
-    # Add section title
 
     st.divider()
-    st.header("4. Machine Learning Training")
-    # Load cleaned dataset
+    st.header("4. Machine Learning Training and Prediction")
 
     cleaned_df = st.session_state["cleaned_df"]
-    # Select only numeric columns for target prediction
 
     numeric_columns = cleaned_df.select_dtypes(include=["number"]).columns.tolist()
-    # Let user select target column
 
     target_column = st.selectbox(
-        "Select target column for prediction",
+        "Select target column to predict",
         numeric_columns,
         key="ml_target_column"
     )
-    # Start model training when button is clicked
 
-    if st.button("Train Regression Models"):
-        # Train models and get results
+    available_features = [col for col in cleaned_df.columns if col != target_column]
 
-        results_df, best_model_name, best_score, feature_names = train_regression_models(
-            cleaned_df,
-            target_column
-        )
-        # Save feature names
+    feature_columns = st.multiselect(
+        "Select columns to use for training",
+        available_features,
+        default=available_features
+    )
 
-        st.session_state["feature_names"] = feature_names
-        # Show success message
+    if st.button("Train Models and Prepare Prediction"):
 
-        st.success("Models trained successfully!")
+        if len(feature_columns) == 0:
+            st.error("Please select at least one feature column.")
 
-        # Results table
-        st.subheader("Model Performance Comparison")
-        st.dataframe(results_df, use_container_width=True)
+        else:
+            try:
+                with st.spinner("Training models. Please wait..."):
 
-        # Best model
-        st.subheader("Best Model Selected")
+                    results_df, best_model_name, best_score, feature_names, dropped_columns = train_regression_models(
+                        cleaned_df,
+                        target_column,
+                        feature_columns
+                    )
 
-        col1, col2 = st.columns(2)
+                st.session_state["model_trained"] = True
+                st.session_state["target_column"] = target_column
+                st.session_state["feature_columns"] = feature_columns
+                st.session_state["best_model_name"] = best_model_name
+                st.session_state["best_score"] = best_score
 
-        with col1:
-            st.success(best_model_name)
+                st.success("Models trained successfully!")
 
-        with col2:
-            st.metric("Best R² Score", round(best_score, 4))
+                if len(dropped_columns) > 0:
+                    st.warning(
+                        "Some high-cardinality text columns were removed automatically: "
+                        + ", ".join(dropped_columns)
+                    )
 
-        # Comparison chart
-        st.subheader("R² Score Comparison")
+                st.subheader("Model Performance Comparison")
+                st.dataframe(results_df, use_container_width=True)
 
-        comparison_df = results_df.sort_values("R2 Score", ascending=False)
+                st.subheader("Model Used for Prediction")
 
-        st.bar_chart(
-            comparison_df.set_index("Model")["R2 Score"]
+                col1, col2 = st.columns(2)
+
+                with col1:
+                    st.success(best_model_name)
+
+                with col2:
+                    st.metric("Best R² Score", round(best_score, 4))
+
+                st.subheader("R² Score Comparison")
+
+                comparison_df = results_df.sort_values("R2 Score", ascending=False)
+
+                st.bar_chart(
+                    comparison_df.set_index("Model")["R2 Score"]
+                )
+
+                st.info(
+                    "The best model is selected automatically and will be used for prediction."
+                )
+
+                csv_results = results_df.to_csv(index=False)
+
+                st.download_button(
+                    label="Download Model Results",
+                    data=csv_results,
+                    file_name="model_results.csv",
+                    mime="text/csv"
+                )
+
+            except Exception as e:
+                st.error("Model training failed. Please check your selected columns or dataset.")
+                st.write(e)
+
+
+# Prediction Section
+
+if st.session_state.get("model_trained"):
+
+    st.divider()
+    st.header("5. Prediction Output")
+
+    st.write("Enter new values below to generate prediction.")
+
+    prediction_data = {}
+
+    for column in st.session_state["feature_columns"]:
+
+        if column in cleaned_df.select_dtypes(include=["number"]).columns:
+            prediction_data[column] = st.number_input(
+                f"Enter {column}",
+                value=float(cleaned_df[column].median())
+            )
+
+        else:
+            unique_values = cleaned_df[column].dropna().unique().tolist()
+
+            if len(unique_values) > 20:
+                continue
+
+            prediction_data[column] = st.selectbox(
+                f"Select {column}",
+                unique_values
+            )
+
+    if st.button("Generate Prediction"):
+
+        input_df = pd.DataFrame([prediction_data])
+
+        predicted_value = predict_from_input(input_df)
+
+        st.success(
+            f"Predicted {st.session_state['target_column']}: {predicted_value:,.2f}"
         )
 
         st.info(
-            "AutoPredict Studio automatically selected the best model "
-            "based on highest R² score."
-        )
-        # Convert results into downloadable CSV file
-        csv_results = results_df.to_csv(index=False)
-
-        st.download_button(
-            label="Download Model Results",
-            data=csv_results,
-            file_name="model_results.csv",
-            mime="text/csv"
+            f"Model used for prediction: {st.session_state['best_model_name']} "
+            f"(R² Score: {round(st.session_state['best_score'], 4)})"
         )

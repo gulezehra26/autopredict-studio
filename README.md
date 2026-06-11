@@ -1,21 +1,45 @@
-AutoPredict Studio:
-Automated Machine Learning and Predictive Analytics Platform
+⨀ AutoPredict Studio
 
-Overview:
-AutoPredict Studio is a machine learning web application built with Python and Streamlit.
+AutoPredict Studio is an end-to-end machine learning and predictive analytics platform built with Python, Streamlit, Pandas, and Scikit-learn. The application enables users to upload datasets, automatically clean data, explore visual insights, train multiple regression models, and generate predictions using the best-performing model.
 
-It allows users to upload datasets, clean data automatically, visualize patterns, train regression models, compare performance, and download results.
+⨀ Features
 
-Features
-• Dataset upload (CSV / Excel)
-• Automatic data cleaning
-• Interactive data visualization
-• Regression model training
-• Model performance comparison
-• Best model selection
-• Downloadable results
+• Upload CSV and Excel datasets
+• Automatic data cleaning and preprocessing
+• Missing value and duplicate handling
+• Interactive data visualization dashboard
+• Correlation analysis and feature exploration
+• Multiple regression algorithms:
 
-Technologies Used
+  • Linear Regression
+  • Decision Tree Regressor
+  • Random Forest Regressor
+• Automatic best model selection using R² score
+• Custom feature selection for model training
+• Prediction generation using the best-performing model
+• Downloadable model performance results
+
+⨀ Machine Learning Workflow
+
+1. Upload Dataset
+2. Clean Dataset
+3. Explore Visualizations
+4. Select Target Variable
+5. Select Training Features
+6. Train Multiple Models
+7. Automatically Select Best Model
+8. Generate Predictions
+9. Download Results
+
+⨀ Project Structure
+
+• app.py – Streamlit application
+• src/ – data processing, visualization, and machine learning modules
+• models/ – saved model files
+• screenshots/ – application screenshots
+
+⨀ Technologies Used
+
 • Python
 • Streamlit
 • Pandas
@@ -24,31 +48,6 @@ Technologies Used
 • Plotly
 • Joblib
 
-Machine Learning Models
-• Linear Regression
-• Decision Tree Regressor
-• Random Forest Regressor
+⨀ Author
 
-Evaluation Metrics
-• R² Score
-• MAE
-• RMSE
-
-Project Files
-The project contains:
-
-app.py –> main Streamlit application  
-• src folder –> data cleaning, charts, and model training code  
-• models folder –> saved trained model files  
-• requirements.txt –> required Python libraries  
-• README.md –> project documentation
-
-Run Locally
-pip install -r requirements.txt
-python -m streamlit run app.py
-
-
-
-
-Author
-Gul e Zehra Soomro
+Developed by Gul E Zehra Soomro

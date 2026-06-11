@@ -12,14 +12,16 @@ from sklearn.tree import DecisionTreeRegressor
 from sklearn.ensemble import RandomForestRegressor
 
 
-def train_regression_models(df, target_column):
-    
-    #Train regression models and select the best model using R2 score.
+def train_regression_models(df, target_column, feature_columns):
+    """
+    Train regression models using selected features and target column.
+    The best model is selected using R2 score.
+    """
 
-    # Separate input features and output target
-    X = df.drop(columns=[target_column])
-    y = df[target_column]
-    # Clean target values
+    X = df[feature_columns].copy()
+    y = df[target_column].copy()
+
+    # Clean target column
     y = y.replace([np.inf, -np.inf], np.nan)
 
     valid_rows = y.notna()
@@ -27,40 +29,32 @@ def train_regression_models(df, target_column):
     y = y[valid_rows]
 
     # Remove text columns with too many unique values
+    dropped_columns = []
+
     for column in X.select_dtypes(include=["object"]).columns:
-
-        unique_count = X[column].nunique()
-
-    # Drop high cardinality text columns
-        if unique_count > 20:
+        if X[column].nunique() > 20:
+            dropped_columns.append(column)
             X = X.drop(columns=[column])
 
-    # Convert remaining categorical columns into numeric columns
+    # Convert text columns to numeric columns
     X = pd.get_dummies(X, drop_first=True)
-    # Replace infinite values with NaN
+
+    # Clean feature values
     X = X.replace([np.inf, -np.inf], np.nan)
-
-    # Fill remaining missing numeric values with median
     X = X.fillna(X.median(numeric_only=True))
-
-    # Remove any columns that still contain invalid values
     X = X.dropna(axis=1)
 
-    # Safety check after encoding
     if X.shape[1] > 500:
         raise ValueError(
             f"Too many features after encoding: {X.shape[1]}. "
-            "Please upload a simpler dataset."
+            "Please select fewer columns or use a simpler dataset."
         )
 
-    # Save feature names after one-hot encoding
     feature_names = X.columns.tolist()
 
-    # Scale features
     scaler = StandardScaler()
     X_scaled = scaler.fit_transform(X)
 
-    # Split data into training and testing parts
     X_train, X_test, y_train, y_test = train_test_split(
         X_scaled,
         y,
@@ -68,7 +62,6 @@ def train_regression_models(df, target_column):
         random_state=42
     )
 
-    # Define lightweight regression models
     models = {
         "Linear Regression": LinearRegression(),
         "Decision Tree Regressor": DecisionTreeRegressor(
@@ -88,7 +81,6 @@ def train_regression_models(df, target_column):
     best_model_name = ""
     best_score = -999
 
-    # Train and evaluate each model
     for model_name, model in models.items():
 
         model.fit(X_train, y_train)
@@ -105,7 +97,6 @@ def train_regression_models(df, target_column):
             "RMSE": round(rmse, 2)
         })
 
-        # Select best model
         if r2 > best_score:
             best_score = r2
             best_model = model
@@ -113,12 +104,36 @@ def train_regression_models(df, target_column):
 
     results_df = pd.DataFrame(results)
 
-    # Create models folder if it does not exist
     os.makedirs("models", exist_ok=True)
 
-    # Save best model and scaler
     joblib.dump(best_model, "models/best_model.pkl")
     joblib.dump(scaler, "models/scaler.pkl")
     joblib.dump(feature_names, "models/feature_names.pkl")
+    joblib.dump(best_model_name, "models/best_model_name.pkl")
+    joblib.dump(best_score, "models/best_score.pkl")
 
-    return results_df, best_model_name, best_score, feature_names
+    return results_df, best_model_name, best_score, feature_names, dropped_columns
+
+
+def predict_from_input(input_df):
+    """
+    Predict output using the saved best model.
+    """
+
+    model = joblib.load("models/best_model.pkl")
+    scaler = joblib.load("models/scaler.pkl")
+    feature_names = joblib.load("models/feature_names.pkl")
+
+    input_df = pd.get_dummies(input_df, drop_first=True)
+
+    # Match prediction input columns with training columns
+    input_df = input_df.reindex(columns=feature_names, fill_value=0)
+
+    input_df = input_df.replace([np.inf, -np.inf], np.nan)
+    input_df = input_df.fillna(0)
+
+    input_scaled = scaler.transform(input_df)
+
+    prediction = model.predict(input_scaled)
+
+    return prediction[0]
